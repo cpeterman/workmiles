@@ -79,7 +79,8 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
     <div class="panel"><b>Sync with GitHub</b><p class="mute">Saves to <code>work.json</code> in your private data repo, with a token that can read and write it. The token stays on this device.</p>
       <label for="g-repo">Data repo</label><input id="g-repo" placeholder="your-username/your-data-repo" autocapitalize="off" autocorrect="off">
       <label for="g-token" style="margin-top:10px">Token</label><input id="g-token" type="password" autocomplete="off">
-      <div class="row" style="margin-top:10px"><button class="pri" id="g-save">Connect</button><button id="g-off">Disconnect</button></div><p class="mute" id="g-msg"></p></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="g-save">Connect</button><button id="g-same" class="hidden">Use the same as Books</button><button id="g-off">Disconnect</button></div><p class="mute" id="g-msg"></p></div>
+    <div class="panel"><b>Copy from Books</b><p class="mute">Brings the places and trips from your Books app into this one. They stay separate afterwards. Running it again only adds what’s new.</p><button id="copybooks">Copy places and trips</button></div>
     <div class="panel"><b>Backup</b><div class="row" style="margin-top:8px"><button id="bk-down">Download</button><button id="bk-up">Restore</button><input type="file" id="bk-file" accept=".json,application/json" class="hidden"></div></div>
   </section>
 </main>
@@ -158,6 +159,7 @@ function render(){
     $('s-rates').innerHTML=rates().map(r=>`<div class="lrow"><span>From ${esc(long(r.from))}</span><span>${cents(r.rate)}</span><button class="del" data-a="rrm" data-from="${esc(r.from)}" aria-label="Remove rate">×</button></div>`).join('');
     const g=Sync.settings||{};
     if(document.activeElement?.id!=='g-repo')$('g-repo').value=g.repo||'';
+    $('g-same').classList.toggle('hidden',Sync.connected||!booksSync());
     $('g-msg').textContent=Sync.connected?(Sync.message||'Connected.'):'Not connected. Drives are saved on this device only.';
   }
 }
@@ -210,6 +212,30 @@ async function mark(kind){
   toast('Marked '+n,async()=>{for(const t of before)await putTrip(t)});
 }
 
+/* ---------- copying from Books (same web address, so its data on this device is readable) ---------- */
+const readJSON=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const booksSync=()=>{const g=readJSON('vm-github-v1');return g?.repo&&g?.token?g:null};
+async function copyBooks(){
+  let docs={...(readJSON('vm-store-v1')?.docs||{})};
+  if(Sync.connected){   // also read Books' file in the private repo, which has the other devices' entries
+    try{const remote=(await Sync._get(Sync._api(booksSync()?.path||'data.json'))).docs;for(const [k,v] of Object.entries(remote))if(!docs[k]||v.t>docs[k].t)docs[k]=v}
+    catch(e){toast('Could not read Books’ file. Copying what is on this device.')}
+  }
+  let places=0,trips=0;
+  for(const [path,c] of Object.entries(docs)){
+    if(c.del||!c.data||VM.known(path.replace(/^locations\//,'places/')))continue;   // already copied, or deleted here since
+    const [col,id]=path.split('/'),d=c.data;
+    if(col==='locations'){await db.doc('places/'+id).set({id,name:d.name,miles:+d.miles||0,order:+d.order||0});places++}
+    else if(col==='trips'){
+      const t={id,date:d.date,place:d.loc||'',miles:+d.miles||0,rate:+d.rate||rateFor(d.date),amount:+d.amount||0,note:d.notes||'',created:d.created||Date.now()};
+      if(d.invoiceId)t.sentOn=today();   // already billed in Books: don't claim it again
+      await db.doc('trips/'+id).set(t);trips++
+    }
+  }
+  toast(places||trips?'Copied '+places+' place'+(places===1?'':'s')+' and '+trips+' trip'+(trips===1?'':'s'):Sync.connected||localStorage.getItem('vm-store-v1')?'Nothing new to copy':'No Books data here. Connect GitHub first.');
+  render();
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||b.closest('.toast'))return;
@@ -256,6 +282,8 @@ document.addEventListener('click',async e=>{
     Sync.settings={...Sync.settings,repo,token,path:'work.json'};$('g-token').value='';await Sync.run();render()
   }
   else if(b.id==='g-off'){Sync.settings=null;$('g-token').value='';$('g-repo').value='';render();toast('Disconnected')}
+  else if(b.id==='copybooks')await copyBooks();
+  else if(b.id==='g-same'){const g=booksSync();if(!g)return;Sync.settings={repo:g.repo,branch:g.branch,token:g.token,path:'work.json'};await Sync.run();render()}
   else if(b.id==='bk-down')await saveFile('work-miles-backup-'+today()+'.json',new Blob([Backup.text()],{type:'application/json'}));
   else if(b.id==='bk-up')$('bk-file').click();
 });
