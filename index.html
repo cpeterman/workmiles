@@ -69,6 +69,7 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
 .iline{display:grid;grid-template-columns:minmax(0,1fr) 52px 80px 34px;gap:6px;margin-bottom:6px;align-items:center}
 .iline button{padding:0;min-height:40px}
 #inv>.trip{background:var(--panel);padding:12px 14px}
+.logo{display:block;max-width:200px;max-height:70px;margin:0 0 8px;background:#fff;border-radius:6px;padding:4px}
 </style>
 </head>
 <body>
@@ -103,7 +104,7 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
   <section id="v-settings" class="hidden">
     <h1>Settings</h1>
     <div class="sgrid">
-    <div class="panel"><label for="s-name">Your name (on reports)</label><input id="s-name"><label for="s-emp" style="margin-top:10px">Employer (on reports and invoices)</label><input id="s-emp"><label for="s-contact" style="margin-top:10px">Your address, email and phone (on invoices)</label><textarea id="s-contact" rows="3"></textarea><label for="s-empaddr" style="margin-top:10px">Employer address and email (on invoices)</label><textarea id="s-empaddr" rows="3"></textarea><div class="row" style="margin-top:10px"><button class="pri" id="s-save">Save</button></div></div>
+    <div class="panel"><label for="s-name">Your name (on reports)</label><input id="s-name"><label style="margin-top:10px">Logo on invoices</label><img id="s-logo" class="logo hidden" alt="Invoice logo"><div class="row"><button id="logo-add">Choose logo</button><button id="logo-rm" class="del hidden">Remove</button><input type="file" id="logo-file" accept="image/*" class="hidden"></div><label for="s-emp" style="margin-top:10px">Employer (on reports and invoices)</label><input id="s-emp"><label for="s-contact" style="margin-top:10px">Your address, email and phone (on invoices)</label><textarea id="s-contact" rows="3"></textarea><label for="s-empaddr" style="margin-top:10px">Employer address and email (on invoices)</label><textarea id="s-empaddr" rows="3"></textarea><div class="row" style="margin-top:10px"><button class="pri" id="s-save">Save</button></div></div>
     <div class="panel"><b>Rate per mile</b><p class="mute">Starts with the IRS standard rate. Change it if your employer pays a different one.</p><div id="s-rates"></div>
       <div class="lrow"><input type="date" id="nr-d" aria-label="Rate starts on"><input id="nr-r" inputmode="decimal" placeholder="$/mile" aria-label="Rate per mile"><button id="nr-add" aria-label="Add rate">+</button></div></div>
     <div class="panel"><b>Sync with GitHub</b><p class="mute">Saves to <code>work.json</code> in your private data repo, with a token that can read and write it. The token stays on this device.</p>
@@ -189,6 +190,7 @@ function render(){
   }else if(view==='invoices'){
     paintInvoices();
   }else{
+    $('s-logo').classList.toggle('hidden',!S.cfg.logo);$('logo-rm').classList.toggle('hidden',!S.cfg.logo);if(S.cfg.logo)$('s-logo').src=S.cfg.logo;
     if(document.activeElement?.id!=='s-contact')$('s-contact').value=S.cfg.contact||'';
     if(document.activeElement?.id!=='s-empaddr')$('s-empaddr').value=S.cfg.empAddr||'';
     if(document.activeElement?.id!=='s-name')$('s-name').value=S.cfg.name||'';
@@ -270,7 +272,7 @@ function paintInvoices(){
   if(painted===sig||box.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   painted=sig;
   box.innerHTML=`<div class="row"><button id="invback">← All invoices</button></div><div class="panel" style="max-width:760px">
-    <h1>Invoice #${esc(inv.number)}</h1>
+    ${S.cfg.logo?`<img class="logo" src="${esc(S.cfg.logo)}" alt="">`:''}<div class="mute">Mileage Reimbursement</div><h1>Invoice #${esc(inv.number)}</h1>
     <div class="pair"><div><label for="i-number">Number</label><input id="i-number" data-f="number" value="${esc(inv.number)}"></div><div><label for="i-status">Status</label><select id="i-status" data-f="status">${Object.entries(INV).map(([k,v])=>`<option value="${k}" ${k===inv.status?'selected':''}>${v}</option>`).join('')}</select></div></div>
     <div class="pair"><div><label for="i-date">Date</label><input type="date" id="i-date" data-f="date" value="${esc(inv.date)}"></div><div><label for="i-due">Due</label><input type="date" id="i-due" data-f="due" value="${esc(inv.due)}"></div></div>
     <label for="i-to">Bill to</label><input id="i-to" data-f="to" value="${esc(inv.to)}">
@@ -311,10 +313,14 @@ function invoicePdf(inv){
   const J=window.jspdf?.jsPDF;if(!J){toast('PDF tool did not load.');return null}
   const doc=new J({unit:'pt',format:'letter'});let y=60;
   const block=(text,x,top,opt)=>{const l=doc.splitTextToSize(String(text||''),240);doc.text(l,x,top,opt);return top+l.length*14};
-  doc.setFont('helvetica','bold').setFontSize(16).text(S.cfg.name||'',48,y);doc.setFontSize(24).text('Invoice',564,y,{align:'right'});
+  doc.setFont('helvetica','bold').setFontSize(20).text('Mileage Reimbursement',564,y,{align:'right'});
+  if(S.cfg.logo){   // fit the logo in a 200 x 70 box, top left
+    try{const im=doc.getImageProperties(S.cfg.logo),k=Math.min(200/im.width,70/im.height);doc.addImage(S.cfg.logo,'PNG',48,y-18,im.width*k,im.height*k,undefined,'FAST');y+=im.height*k-4}catch(e){toast('Could not add the logo')}
+  }
+  doc.setFontSize(14).text(S.cfg.name||'',48,y+(S.cfg.logo?14:0));if(S.cfg.logo)y+=14;
   doc.setFont('helvetica','normal').setFontSize(10);
   const left=block(S.cfg.contact,48,y+18);
-  let ry=y+20;for(const line of ['#'+inv.number,'Date: '+long(inv.date),'Due: '+long(inv.due)]){doc.text(line,564,ry,{align:'right'});ry+=14}
+  let ry=80;for(const line of ['#'+inv.number,'Date: '+long(inv.date),'Due: '+long(inv.due)]){doc.text(line,564,ry,{align:'right'});ry+=14}
   y=Math.max(left,ry)+22;
   doc.setFont('helvetica','bold').text('BILL TO',48,y);doc.setFont('helvetica','normal');y=block([inv.to,inv.addr].filter(Boolean).join('\n'),48,y+15)+14;
   const head=()=>{doc.setFont('helvetica','bold');doc.text('Description',48,y);doc.text('Qty',420,y,{align:'right'});doc.text('Price',490,y,{align:'right'});doc.text('Amount',564,y,{align:'right'});y+=6;doc.line(48,y,564,y);y+=15;doc.setFont('helvetica','normal')};
@@ -328,6 +334,20 @@ function invoicePdf(inv){
   doc.line(360,y,564,y);y+=20;doc.setFont('helvetica','bold').setFontSize(13).text('Total',360,y);doc.text(usd(invTotal(inv)),564,y,{align:'right'});
   if(inv.notes){y+=36;doc.setFont('helvetica','normal').setFontSize(10);for(const l of doc.splitTextToSize(inv.notes,510)){if(y>740){doc.addPage();y=56}doc.text(l,48,y);y+=14}}
   return doc.output('blob');
+}
+
+/* ---------- logo (kept in your data, not in the app's public code) ---------- */
+async function readLogo(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=url});
+    const w=im.naturalWidth||600,h=im.naturalHeight||200;
+    for(let max=600;max>=200;max-=100){   // keep the data file small
+      const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const out=c.toDataURL('image/png');if(out.length<150000||max===200)return out;
+    }
+  }finally{URL.revokeObjectURL(url)}
 }
 
 /* ---------- copying from Books (same web address, so its data on this device is readable) ---------- */
@@ -413,6 +433,8 @@ document.addEventListener('click',async e=>{
     else{const f=invoicePdf(inv);if(f)await saveFile('invoice-'+inv.number+'.pdf',f)}
     render()
   }
+  else if(b.id==='logo-add')$('logo-file').click();
+  else if(b.id==='logo-rm'){const {logo,...rest}=S.cfg;await db.doc('config/main').set(rest);toast('Logo removed')}
   else if(b.id==='copybooks')await copyBooks();
   else if(b.id==='g-same'){const g=booksSync();if(!g)return;Sync.settings={repo:g.repo,branch:g.branch,token:g.token,path:'work.json'};await Sync.run();render()}
   else if(b.id==='bk-down')await saveFile('work-miles-backup-'+today()+'.json',new Blob([Backup.text()],{type:'application/json'}));
@@ -421,6 +443,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(['d','rf','rt','rs'].includes(t.id))return render();
+  if(t.id==='logo-file'&&t.files[0]){try{await db.doc('config/main').set({...S.cfg,logo:await readLogo(t.files[0])});toast('Logo added')}catch(err){toast('Could not read that image')}t.value='';return}
   if(t.id==='bk-file'&&t.files[0]){try{toast('Restored '+Backup.restore(await t.files[0].text())+' items')}catch(err){toast(err.message)}t.value='';return}
   if(t.dataset.f||t.dataset.l){
     const inv=S.invoices.find(i=>i.id===invId);if(!inv)return;
