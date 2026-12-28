@@ -70,6 +70,7 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
 .iline button{padding:0;min-height:40px}
 #inv>.trip{background:var(--panel);padding:12px 14px}
 .logo{display:block;max-width:200px;max-height:70px;margin:0 0 8px;background:#fff;border-radius:6px;padding:4px}
+.panel.rate{margin-top:12px;padding:10px 12px}
 </style>
 </head>
 <body>
@@ -138,6 +139,8 @@ const rates=()=>[...(S.cfg.rates?.length?S.cfg.rates:DEF_RATES)].sort((a,b)=>a.f
 const rateFor=d=>{const rs=rates();let r=rs[0].rate;for(const x of rs)if(x.from<=d)r=x.rate;return r};
 const cents=r=>(r*100).toFixed(1).replace(/\.0$/,'')+'¢';
 const invOf=t=>t.invoiceId?S.invoices.find(i=>i.id===t.invoiceId):null;
+const ratesText=list=>{const r=[...new Set(list.map(t=>+t.rate).filter(x=>x>0))].sort((a,b)=>a-b);return (r.length?r.map(cents).join(' and '):cents(rateFor(today())))+' per mile'};
+const invRate=i=>ratesText(S.trips.filter(t=>t.invoiceId===i.id));
 const state=t=>t.paidOn?'paid':t.sentOn?'sent':invOf(t)?'draft':'open';
 const LABEL={open:'Not submitted',draft:'On a draft invoice',sent:'Submitted',paid:'Reimbursed'};
 const total=a=>r2(a.reduce((n,x)=>n+(+x.amount||0),0)), miles=a=>a.reduce((n,x)=>n+(+x.miles||0),0);
@@ -153,7 +156,7 @@ const putTrip=t=>db.doc('trips/'+t.id).set(t);
 const nextOrder=()=>S.places.reduce((n,p)=>Math.max(n,+p.order||0),0)+1;
 
 /* ---------- drawing ---------- */
-const tripRow=t=>`<button class="trip" data-trip="${esc(t.id)}"><span class="d">${esc(short(t.date))}</span><span>${esc(t.place)}${t.note?`<small>${esc(t.note)}</small>`:''}</span><span class="a">${usd(t.amount)}<small>${num(t.miles)} mi · <span class="tag ${state(t)}">${LABEL[state(t)]}</span></small></span></button>`+(editId===t.id?editForm(t):'');
+const tripRow=t=>`<button class="trip" data-trip="${esc(t.id)}"><span class="d">${esc(short(t.date))}</span><span>${esc(t.place)}${t.note?`<small>${esc(t.note)}</small>`:''}</span><span class="a">${usd(t.amount)}<small>${num(t.miles)} mi × ${cents(t.rate)} · <span class="tag ${state(t)}">${LABEL[state(t)]}</span></small></span></button>`+(editId===t.id?editForm(t):'');
 const editForm=t=>`<div class="panel" style="margin:0 0 8px"><div class="pair" style="margin-top:0"><div><label for="e-d">Date</label><input type="date" id="e-d" value="${esc(t.date)}"></div><div><label for="e-m">Miles</label><input id="e-m" inputmode="decimal" value="${esc(t.miles)}"></div></div>
   <label for="e-p">Place</label><input id="e-p" value="${esc(t.place)}"><label for="e-n" style="margin-top:8px">Note</label><input id="e-n" value="${esc(t.note)}">
   <label for="e-s" style="margin-top:8px">Status</label><select id="e-s">${Object.entries(LABEL).map(([k,v])=>`<option value="${k}" ${state(t)===k?'selected':''}>${v}</option>`).join('')}</select>
@@ -179,10 +182,10 @@ function render(){
   }else if(view==='trips'){
     let h='',month='';const all=sorted();
     for(const t of all){const m=t.date.slice(0,7);if(m!==month){month=m;const g=all.filter(x=>x.date.startsWith(m));h+=`<h2>${new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'})} <span class="mute">${num(miles(g))} mi · ${usd(total(g))}</span></h2>`}h+=tripRow(t)}
-    $('tl').innerHTML=unpaidBtn()+(h||'<p class="mute">No drives yet.</p>');
+    $('tl').innerHTML='<div class="mute">Current rate: '+cents(rateFor(today()))+' per mile</div>'+unpaidBtn()+(h||'<p class="mute">No drives yet.</p>');
   }else if(view==='report'){
     const p=picked();
-    $('rtotal').textContent=usd(total(p));$('rsum').textContent=p.length+' drive'+(p.length===1?'':'s')+' · '+num(miles(p))+' miles';
+    $('rtotal').textContent=usd(total(p));$('rsum').textContent=p.length+' drive'+(p.length===1?'':'s')+' · '+num(miles(p))+' miles · '+ratesText(p);
     $('rlist').innerHTML=p.map(tripRow).join('');
     $('rpdf').disabled=$('rcsv').disabled=!p.length;
     $('mkinv').disabled=!p.some(x=>state(x)==='open');
@@ -277,6 +280,7 @@ function paintInvoices(){
     <div class="pair"><div><label for="i-date">Date</label><input type="date" id="i-date" data-f="date" value="${esc(inv.date)}"></div><div><label for="i-due">Due</label><input type="date" id="i-due" data-f="due" value="${esc(inv.due)}"></div></div>
     <label for="i-to">Bill to</label><input id="i-to" data-f="to" value="${esc(inv.to)}">
     <label for="i-addr" style="margin-top:8px">Their address and email</label><textarea id="i-addr" data-f="addr" rows="2">${esc(inv.addr)}</textarea>
+    <div class="panel rate">Mileage rate: <b>${invRate(inv)}</b></div>
     <h2>Items</h2><div class="iline mute"><span>Description</span><span>Qty</span><span>Price</span><span></span></div>
     ${inv.lines.map((l,n)=>`<div class="iline" data-n="${n}"><input data-l="d" value="${esc(l.d)}" aria-label="Description"><input data-l="qty" inputmode="decimal" value="${esc(l.qty)}" aria-label="Quantity"><input data-l="price" inputmode="decimal" value="${esc(l.price)}" aria-label="Price"><button class="del" data-a="lrm" aria-label="Remove line">×</button></div>`).join('')}
     <div class="row"><button id="addline">+ Add a line</button><span class="big" style="margin-left:auto" id="i-total">${usd(invTotal(inv))}</span></div>
@@ -323,6 +327,7 @@ function invoicePdf(inv){
   let ry=80;for(const line of ['#'+inv.number,'Date: '+long(inv.date),'Due: '+long(inv.due)]){doc.text(line,564,ry,{align:'right'});ry+=14}
   y=Math.max(left,ry)+22;
   doc.setFont('helvetica','bold').text('BILL TO',48,y);doc.setFont('helvetica','normal');y=block([inv.to,inv.addr].filter(Boolean).join('\n'),48,y+15)+14;
+  doc.setFont('helvetica','bold').text('Mileage rate: '+invRate(inv).replace(/¢/g,' cents'),48,y);y+=22;
   const head=()=>{doc.setFont('helvetica','bold');doc.text('Description',48,y);doc.text('Qty',420,y,{align:'right'});doc.text('Price',490,y,{align:'right'});doc.text('Amount',564,y,{align:'right'});y+=6;doc.line(48,y,564,y);y+=15;doc.setFont('helvetica','normal')};
   head();
   for(const l of inv.lines.filter(l=>l.d||+l.price)){
