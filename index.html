@@ -252,7 +252,7 @@ async function mark(kind){
 /* ---------- invoices ---------- */
 // unpaid and not already billed (on an invoice here, or back in Books)
 const unpaid=()=>sorted().reverse().filter(t=>!t.paidOn&&!t.inBooks&&!invOf(t));
-const unpaidBtn=()=>{const u=unpaid();return `<button class="pri" data-a="invunpaid" style="width:100%;margin:10px 0" ${u.length?'':'disabled'}>${u.length?'Invoice '+u.length+' unpaid trip'+(u.length===1?'':'s')+' · '+usd(total(u)):'No unpaid trips to invoice'}</button>`};
+const unpaidBtn=()=>{const u=unpaid();return `<button class="pri" data-a="invunpaid" style="margin:8px 0;min-height:34px;padding:4px 12px;font-size:14px;border-radius:10px" ${u.length?'':'disabled'}>${u.length?'Invoice '+u.length+' unpaid trip'+(u.length===1?'':'s')+' · '+usd(total(u)):'No unpaid trips to invoice'}</button>`};
 const INV={draft:'Draft',sent:'Sent',paid:'Paid'};
 const invTotal=i=>r2(i.lines.reduce((n,l)=>n+r2((+l.qty||0)*(+l.price||0)),0));
 const putInv=i=>db.doc('invoices/'+i.id).set(i);
