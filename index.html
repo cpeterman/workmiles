@@ -68,9 +68,11 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
 }
 .iline{display:grid;grid-template-columns:minmax(0,1fr) 52px 80px 34px;gap:6px;margin-bottom:6px;align-items:center}
 .iline button{padding:0;min-height:40px}
-#inv>.trip{background:var(--panel);padding:12px 14px}
 .logo{display:block;max-width:200px;max-height:70px;margin:0 0 8px;background:#fff;border-radius:6px;padding:4px}
 .panel.rate{margin-top:12px;padding:10px 12px}
+.irow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);background:var(--panel)}
+#inv .irow>.trip{flex:1;min-width:0;border:0;padding:12px 14px}
+.mp{flex:none;margin-right:10px;min-height:34px;padding:4px 12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -268,7 +270,7 @@ function paintInvoices(){
   if(!inv){
     invId=null;painted='';
     box.innerHTML=`<div class="row"><h1>Invoices</h1></div>`+unpaidBtn()+
-      ([...S.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number)).map(i=>`<button class="trip" data-inv="${esc(i.id)}"><span class="d">${esc(short(i.date))}</span><span>#${esc(i.number)}<small>${esc(i.to||'No name yet')}</small></span><span class="a">${usd(invTotal(i))}<small><span class="tag ${i.status==='draft'?'draft':i.status==='sent'?'sent':'paid'}">${INV[i.status]}</span></small></span></button>`).join('')||'<p class="mute">No invoices yet.</p>');
+      ([...S.invoices].sort((a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number)).map(i=>`<div class="irow"><button class="trip" data-inv="${esc(i.id)}"><span class="d">${esc(short(i.date))}</span><span>#${esc(i.number)}<small>${esc(i.to||'No name yet')}</small></span><span class="a">${usd(invTotal(i))}<small><span class="tag ${i.status==='draft'?'draft':i.status==='sent'?'sent':'paid'}">${INV[i.status]}</span></small></span></button>${i.status==='paid'?'':`<button class="mp" data-pay="${esc(i.id)}">Mark as paid</button>`}</div>`).join('')||'<p class="mute">No invoices yet.</p>');
     return;
   }
   const sig=JSON.stringify(inv);
@@ -285,7 +287,7 @@ function paintInvoices(){
     ${inv.lines.map((l,n)=>`<div class="iline" data-n="${n}"><input data-l="d" value="${esc(l.d)}" aria-label="Description"><input data-l="qty" inputmode="decimal" value="${esc(l.qty)}" aria-label="Quantity"><input data-l="price" inputmode="decimal" value="${esc(l.price)}" aria-label="Price"><button class="del" data-a="lrm" aria-label="Remove line">×</button></div>`).join('')}
     <div class="row"><button id="addline">+ Add a line</button><span class="big" style="margin-left:auto" id="i-total">${usd(invTotal(inv))}</span></div>
     <label for="i-notes" style="margin-top:12px">Notes</label><textarea id="i-notes" data-f="notes" rows="2">${esc(inv.notes)}</textarea>
-    <div class="row" style="margin-top:14px"><button class="pri" id="ipdf">Save PDF</button><button class="del" id="idel" style="margin-left:auto">Delete</button></div>
+    <div class="row" style="margin-top:14px">${inv.status==='paid'?'':`<button class="pri" data-pay="${esc(inv.id)}">Mark as paid</button>`}<button id="ipdf">Save PDF</button><button class="del" id="idel" style="margin-left:auto">Delete</button></div>
     <p class="mute">Changes save as you go. Marking it Sent or Paid updates its drives too.</p></div>`;
 }
 async function newInvoice(drives){
@@ -305,6 +307,11 @@ async function setStatus(inv,status){
     if(status==='paid')n.paidOn=t.paidOn||today();
     await putTrip(n);
   }
+}
+async function markPaid(inv){
+  const before={...inv},trips=S.trips.filter(t=>t.invoiceId===inv.id).map(t=>({...t}));
+  painted='';await setStatus(inv,'paid');render();
+  toast('Invoice #'+inv.number+' marked paid',async()=>{painted='';await putInv(before);for(const t of trips)await putTrip(t);render()});
 }
 async function deleteInvoice(inv){
   if(!confirm('Delete invoice #'+inv.number+'? Its drives go back to Not submitted.'))return;
@@ -427,6 +434,7 @@ document.addEventListener('click',async e=>{
   else if(b.id==='g-off'){Sync.settings=null;$('g-token').value='';$('g-repo').value='';render();toast('Disconnected')}
   else if(b.id==='mkinv')await newInvoice(picked().filter(t=>state(t)==='open'));
   else if(a==='invunpaid'){const u=unpaid();if(u.length)await newInvoice(u)}
+  else if(b.dataset.pay){const inv=S.invoices.find(i=>i.id===b.dataset.pay);b.blur();if(inv)await markPaid(inv)}
   else if(b.dataset.inv){invId=b.dataset.inv;painted='';render();scrollTo(0,0)}
   else if(b.id==='invback'){invId=null;painted='';render()}
   else if(['addline','ipdf','idel'].includes(b.id)||a==='lrm'){
