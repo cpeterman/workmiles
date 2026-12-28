@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Work Miles</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Work Miles">
+<meta name="theme-color" content="#12263d">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8f4ef,#0c1826);--panel:light-dark(#fff,#13253a);--ink:light-dark(#152c47,#eef1f5);--mute:light-dark(#66717f,#9fb0c3);--line:light-dark(#ece4db,#243a55);--brand:#ee5f20;--ok:light-dark(#0c8a67,#45d3a3);--warn:light-dark(#b86e00,#ffbf5c)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px 14px calc(92px + env(safe-area-inset-bottom))}
+h1{font-size:24px;margin:2px 0 2px}h2{font-size:17px;margin:18px 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.hidden{display:none!important}
+input,select{width:100%;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px}
+input[type=date]{-webkit-appearance:none;appearance:none}
+input[type=checkbox]{width:auto;min-height:0}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:40px;padding:6px 14px;cursor:pointer}
+button.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+button.del{color:#d63b52}
+button:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pair{display:flex;gap:8px;margin:10px 0}.pair>*{flex:1;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.locs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;align-items:start}
+.loc{display:flex;flex-direction:column;align-items:flex-start;text-align:start;border-left:4px solid var(--brand);padding:9px 12px;min-height:0}
+.loc span{font-size:12px;color:var(--mute);font-weight:500}
+.trip{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;width:100%;text-align:start;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 2px;font-weight:500}
+.trip .d{color:var(--brand);font-size:13px;font-weight:600}
+.trip small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.trip .a{text-align:end}
+.tag{font-size:11px;font-weight:700}.tag.open{color:var(--brand)}.tag.sent{color:var(--warn)}.tag.paid{color:var(--ok)}
+.big{font-size:26px;font-weight:700}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 86px 42px;gap:8px;margin-bottom:8px}
+.lrow button{padding:0;font-size:20px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:var(--mute);font-size:13px}
+nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,transparent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;display:flex;gap:12px;align-items:center;z-index:9;max-width:92vw;width:max-content}
+.toast button{background:none;color:inherit;border-color:currentColor;min-height:32px}
+</style>
+</head>
+<body>
+<main>
+  <section id="v-log">
+    <h1>Log a drive</h1><div class="mute" id="ratenow"></div>
+    <div class="pair"><div style="flex:0 0 140px"><label for="d">Date</label><input type="date" id="d"></div><div><label for="nt">Note</label><input id="nt" placeholder="Optional"></div></div>
+    <div class="row"><button id="bCustom">Custom drive</button><button id="bPlaces">Edit places</button></div>
+    <div id="custom" class="panel hidden">
+      <div class="lrow" style="grid-template-columns:minmax(0,1fr) 86px"><input id="cn" placeholder="Where to?" aria-label="Where to"><input id="cm" inputmode="decimal" placeholder="Miles" aria-label="Miles"></div>
+      <div class="row"><button class="pri" id="cgo">Log it</button><label class="row" style="margin:0"><input type="checkbox" id="csave"> Save as a place</label></div>
+    </div>
+    <div id="places" class="panel hidden"></div>
+    <div id="locs" class="locs"></div>
+    <p id="noloc" class="mute hidden">Add the places you drive to with <b>Edit places</b>. Then logging a drive is one tap.</p>
+    <h2>Recent</h2><div id="recent"></div>
+  </section>
+  <section id="v-trips" class="hidden"><h1>Trips</h1><div id="tl"></div></section>
+  <section id="v-report" class="hidden">
+    <h1>Report</h1>
+    <div class="pair"><div><label for="rf">From</label><input type="date" id="rf"></div><div><label for="rt">Through</label><input type="date" id="rt"></div></div>
+    <label for="rs">Include</label><select id="rs"><option value="open">Not submitted yet</option><option value="sent">Submitted, not paid</option><option value="paid">Reimbursed</option><option value="all">Everything</option></select>
+    <div class="panel"><div class="big" id="rtotal"></div><div class="mute" id="rsum"></div>
+      <div class="row" style="margin-top:12px"><button class="pri" id="rpdf">Save PDF</button><button id="rcsv">Save CSV</button></div>
+      <div class="row" style="margin-top:8px"><button id="msent">Mark submitted</button><button id="mpaid">Mark reimbursed</button></div></div>
+    <div id="rlist"></div>
+  </section>
+  <section id="v-settings" class="hidden">
+    <h1>Settings</h1>
+    <div class="panel"><label for="s-name">Your name (on reports)</label><input id="s-name"><label for="s-emp" style="margin-top:10px">Employer (on reports)</label><input id="s-emp"><div class="row" style="margin-top:10px"><button class="pri" id="s-save">Save</button></div></div>
+    <div class="panel"><b>Rate per mile</b><p class="mute">Starts with the IRS standard rate. Change it if your employer pays a different one.</p><div id="s-rates"></div>
+      <div class="lrow"><input type="date" id="nr-d" aria-label="Rate starts on"><input id="nr-r" inputmode="decimal" placeholder="$/mile" aria-label="Rate per mile"><button id="nr-add" aria-label="Add rate">+</button></div></div>
+    <div class="panel"><b>Sync with GitHub</b><p class="mute">Saves to <code>work.json</code> in your private data repo, with a token that can read and write it. The token stays on this device.</p>
+      <label for="g-repo">Data repo</label><input id="g-repo" placeholder="your-username/your-data-repo" autocapitalize="off" autocorrect="off">
+      <label for="g-token" style="margin-top:10px">Token</label><input id="g-token" type="password" autocomplete="off">
+      <div class="row" style="margin-top:10px"><button class="pri" id="g-save">Connect</button><button id="g-off">Disconnect</button></div><p class="mute" id="g-msg"></p></div>
+    <div class="panel"><b>Backup</b><div class="row" style="margin-top:8px"><button id="bk-down">Download</button><button id="bk-up">Restore</button><input type="file" id="bk-file" accept=".json,application/json" class="hidden"></div></div>
+  </section>
+</main>
+<nav><button data-v="log">Log</button><button data-v="trips">Trips</button><button data-v="report">Report</button><button data-v="settings">Settings</button></nav>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="store.js"></script>
+<script>
+{
+const {db,Sync,Backup}=VM, $=id=>document.getElementById(id);
+const DEF_RATES=[{from:'2026-01-01',rate:0.725},{from:'2026-07-01',rate:0.76}];
+const S={trips:[],places:[],cfg:{}};
+let view='log',editId=null;
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round((+n+Number.EPSILON)*100)/100;
+const usd=n=>(+n||0).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const num=n=>String(Math.round((+n||0)*10)/10);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const short=s=>s?new Date(s+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+const long=s=>s?new Date(s+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+const rates=()=>[...(S.cfg.rates?.length?S.cfg.rates:DEF_RATES)].sort((a,b)=>a.from.localeCompare(b.from));
+const rateFor=d=>{const rs=rates();let r=rs[0].rate;for(const x of rs)if(x.from<=d)r=x.rate;return r};
+const cents=r=>(r*100).toFixed(1).replace(/\.0$/,'')+'¢';
+const state=t=>t.paidOn?'paid':t.sentOn?'sent':'open';
+const LABEL={open:'Not submitted',sent:'Submitted',paid:'Reimbursed'};
+const total=a=>r2(a.reduce((n,x)=>n+(+x.amount||0),0)), miles=a=>a.reduce((n,x)=>n+(+x.miles||0),0);
+const sorted=()=>[...S.trips].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
+
+function toast(msg,undo){
+  document.querySelector('.toast')?.remove();
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=async()=>{t.remove();await undo()};t.appendChild(b)}
+  document.body.appendChild(t);setTimeout(()=>t.remove(),5000);
+}
+const putTrip=t=>db.doc('trips/'+t.id).set(t);
+const nextOrder=()=>S.places.reduce((n,p)=>Math.max(n,+p.order||0),0)+1;
+
+/* ---------- drawing ---------- */
+const tripRow=t=>`<button class="trip" data-trip="${esc(t.id)}"><span class="d">${esc(short(t.date))}</span><span>${esc(t.place)}${t.note?`<small>${esc(t.note)}</small>`:''}</span><span class="a">${usd(t.amount)}<small>${num(t.miles)} mi · <span class="tag ${state(t)}">${LABEL[state(t)]}</span></small></span></button>`+(editId===t.id?editForm(t):'');
+const editForm=t=>`<div class="panel" style="margin:0 0 8px"><div class="pair" style="margin-top:0"><div><label for="e-d">Date</label><input type="date" id="e-d" value="${esc(t.date)}"></div><div><label for="e-m">Miles</label><input id="e-m" inputmode="decimal" value="${esc(t.miles)}"></div></div>
+  <label for="e-p">Place</label><input id="e-p" value="${esc(t.place)}"><label for="e-n" style="margin-top:8px">Note</label><input id="e-n" value="${esc(t.note)}">
+  <label for="e-s" style="margin-top:8px">Status</label><select id="e-s">${Object.entries(LABEL).map(([k,v])=>`<option value="${k}" ${state(t)===k?'selected':''}>${v}</option>`).join('')}</select>
+  <div class="row" style="margin-top:10px"><button class="pri" data-a="esave">Save</button><button data-a="ecancel">Cancel</button><button class="del" data-a="edel" style="margin-left:auto">Delete</button></div></div>`;
+
+function paintPlaces(){
+  $('places').innerHTML=S.places.map(p=>`<div class="lrow" data-place="${esc(p.id)}"><input data-k="name" value="${esc(p.name)}" aria-label="Place"><input data-k="miles" inputmode="decimal" value="${esc(p.miles)}" aria-label="Miles"><button class="del" data-a="prm" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')+
+  `<div class="lrow"><input id="pn" placeholder="New place" aria-label="New place"><input id="pm" inputmode="decimal" placeholder="Miles" aria-label="Miles"><button id="padd" aria-label="Add place">+</button></div><div class="mute">Miles are what you claim for one drive there and back.</div>`;
+}
+function picked(){
+  const f=$('rf').value,t=$('rt').value,s=$('rs').value;
+  return sorted().reverse().filter(x=>(!f||x.date>=f)&&(!t||x.date<=t)&&(s==='all'||state(x)===s));
+}
+function render(){
+  for(const v of ['log','trips','report','settings'])$('v-'+v).classList.toggle('hidden',v!==view);
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));
+  const d=$('d').value||today();
+  if(view==='log'){
+    $('ratenow').textContent='Today’s rate: '+cents(rateFor(today()))+' per mile';
+    $('locs').innerHTML=S.places.map(p=>`<button class="loc" data-log="${esc(p.id)}">${esc(p.name)}<span>${num(p.miles)} mi · ${usd(r2(p.miles*rateFor(d)))}</span></button>`).join('');
+    $('noloc').classList.toggle('hidden',!!S.places.length);
+    $('recent').innerHTML=sorted().slice(0,5).map(tripRow).join('')||'<p class="mute">No drives yet.</p>';
+  }else if(view==='trips'){
+    let h='',month='';const all=sorted();
+    for(const t of all){const m=t.date.slice(0,7);if(m!==month){month=m;const g=all.filter(x=>x.date.startsWith(m));h+=`<h2>${new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'})} <span class="mute">${num(miles(g))} mi · ${usd(total(g))}</span></h2>`}h+=tripRow(t)}
+    $('tl').innerHTML=h||'<p class="mute">No drives yet.</p>';
+  }else if(view==='report'){
+    const p=picked();
+    $('rtotal').textContent=usd(total(p));$('rsum').textContent=p.length+' drive'+(p.length===1?'':'s')+' · '+num(miles(p))+' miles';
+    $('rlist').innerHTML=p.map(tripRow).join('');
+    $('rpdf').disabled=$('rcsv').disabled=!p.length;
+    $('msent').disabled=!p.some(x=>state(x)==='open');$('mpaid').disabled=!p.some(x=>state(x)!=='paid');
+  }else{
+    if(document.activeElement?.id!=='s-name')$('s-name').value=S.cfg.name||'';
+    if(document.activeElement?.id!=='s-emp')$('s-emp').value=S.cfg.employer||'';
+    $('s-rates').innerHTML=rates().map(r=>`<div class="lrow"><span>From ${esc(long(r.from))}</span><span>${cents(r.rate)}</span><button class="del" data-a="rrm" data-from="${esc(r.from)}" aria-label="Remove rate">×</button></div>`).join('');
+    const g=Sync.settings||{};
+    if(document.activeElement?.id!=='g-repo')$('g-repo').value=g.repo||'';
+    $('g-msg').textContent=Sync.connected?(Sync.message||'Connected.'):'Not connected. Drives are saved on this device only.';
+  }
+}
+
+/* ---------- logging ---------- */
+async function logDrive(place,mi){
+  const date=$('d').value||today(),rate=rateFor(date),ref=db.collection('trips').doc();
+  const t={id:ref.id,date,place,miles:mi,rate,amount:r2(mi*rate),note:$('nt').value.trim(),created:Date.now()};
+  await ref.set(t);$('nt').value='';toast('Logged '+place+' · '+usd(t.amount),()=>ref.delete());
+}
+async function addPlace(name,mi){const ref=db.collection('places').doc();await ref.set({id:ref.id,name,miles:mi,order:nextOrder()})}
+
+/* ---------- reports ---------- */
+async function saveFile(name,blob){
+  const file=new File([blob],name,{type:blob.type});
+  if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1e4);
+}
+function csv(){
+  const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const p=picked(),rows=[['Date','Place','Note','Miles','Rate','Amount'],...p.map(t=>[t.date,t.place,t.note,num(t.miles),t.rate.toFixed(3),t.amount.toFixed(2)]),['Total','','',num(miles(p)),'',total(p).toFixed(2)]];
+  return new Blob([rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});
+}
+function pdf(){
+  const J=window.jspdf?.jsPDF;if(!J){toast('PDF tool did not load. Use CSV.');return null}
+  const p=picked(),doc=new J({unit:'pt',format:'letter'});let y=56;
+  doc.setFont('helvetica','bold').setFontSize(18).text('Mileage reimbursement',48,y);y+=22;
+  doc.setFont('helvetica','normal').setFontSize(11);
+  for(const line of [S.cfg.name&&'Name: '+S.cfg.name,S.cfg.employer&&'Employer: '+S.cfg.employer,'Period: '+long(p[0].date)+' to '+long(p[p.length-1].date)].filter(Boolean)){doc.text(line,48,y);y+=15}
+  const head=()=>{y+=10;doc.setFont('helvetica','bold');doc.text('Date',48,y);doc.text('Place / note',130,y);doc.text('Miles',420,y,{align:'right'});doc.text('Rate',485,y,{align:'right'});doc.text('Amount',564,y,{align:'right'});y+=6;doc.line(48,y,564,y);y+=15;doc.setFont('helvetica','normal')};
+  head();
+  for(const t of p){
+    const text=doc.splitTextToSize(t.place+(t.note?' - '+t.note:''),240);
+    if(y+text.length*13>730){doc.addPage();y=46;head()}
+    doc.text(long(t.date),48,y);doc.text(text,130,y);doc.text(num(t.miles),420,y,{align:'right'});doc.text('$'+t.rate.toFixed(3),485,y,{align:'right'});doc.text(usd(t.amount),564,y,{align:'right'});
+    y+=text.length*13+5;
+  }
+  if(y>670){doc.addPage();y=56}
+  doc.line(48,y,564,y);y+=18;doc.setFont('helvetica','bold');doc.text('Total',48,y);doc.text(num(miles(p)),420,y,{align:'right'});doc.text(usd(total(p)),564,y,{align:'right'});
+  y+=50;doc.setFont('helvetica','normal');doc.text('Signature: ______________________________     Date: ______________',48,y);
+  return doc.output('blob');
+}
+async function mark(kind){
+  const list=picked().filter(t=>kind==='sent'?state(t)==='open':state(t)!=='paid'),before=list.map(t=>({...t}));
+  const n=list.length+' drive'+(list.length===1?'':'s');
+  if(!list.length||!confirm('Mark '+n+' as '+(kind==='sent'?'submitted':'reimbursed')+'?'))return;
+  for(const t of list)await putTrip(kind==='sent'?{...t,sentOn:today()}:{...t,sentOn:t.sentOn||today(),paidOn:today()});
+  toast('Marked '+n,async()=>{for(const t of before)await putTrip(t)});
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b||b.closest('.toast'))return;
+  const a=b.dataset.a;
+  if(b.dataset.v){view=b.dataset.v;editId=null;render();scrollTo(0,0);return}
+  if(b.dataset.log){const p=S.places.find(x=>x.id===b.dataset.log);if(p)await logDrive(p.name,+p.miles)}
+  else if(b.dataset.trip){editId=editId===b.dataset.trip?null:b.dataset.trip;render()}
+  else if(a==='ecancel'){editId=null;render()}
+  else if(a==='esave'){
+    const t=S.trips.find(x=>x.id===editId),mi=parseFloat($('e-m').value),date=$('e-d').value,place=$('e-p').value.trim(),st=$('e-s').value;
+    if(!t||!date||!place||!(mi>0))return toast('Enter a date, place and miles');
+    const rate=date===t.date?t.rate:rateFor(date),n={...t,date,place,miles:mi,rate,amount:r2(mi*rate),note:$('e-n').value.trim()};
+    delete n.sentOn;delete n.paidOn;
+    if(st!=='open')n.sentOn=t.sentOn||today();
+    if(st==='paid')n.paidOn=t.paidOn||today();
+    editId=null;await putTrip(n);toast('Saved')
+  }
+  else if(a==='edel'){const t=S.trips.find(x=>x.id===editId);if(!t)return;editId=null;await db.doc('trips/'+t.id).delete();toast('Deleted',()=>putTrip(t))}
+  else if(b.id==='bCustom'){$('custom').classList.toggle('hidden');$('places').classList.add('hidden')}
+  else if(b.id==='bPlaces'){$('places').classList.toggle('hidden');$('custom').classList.add('hidden');paintPlaces()}
+  else if(b.id==='cgo'){
+    const name=$('cn').value.trim(),mi=parseFloat($('cm').value);if(!name||!(mi>0))return toast('Enter where and the miles');
+    if($('csave').checked)await addPlace(name,mi);
+    await logDrive(name,mi);$('cn').value=$('cm').value='';$('csave').checked=false;$('custom').classList.add('hidden')
+  }
+  else if(b.id==='padd'){
+    const name=$('pn').value.trim(),mi=parseFloat($('pm').value);if(!name||!(mi>0))return toast('Enter a name and its miles');
+    await addPlace(name,mi);paintPlaces();$('pn').focus()
+  }
+  else if(a==='prm'){const p=S.places.find(x=>x.id===b.closest('.lrow').dataset.place);if(!p)return;await db.doc('places/'+p.id).delete();paintPlaces();toast('Removed '+p.name,async()=>{await db.doc('places/'+p.id).set(p);paintPlaces()})}
+  else if(b.id==='rcsv')await saveFile('mileage-'+today()+'.csv',csv());
+  else if(b.id==='rpdf'){const f=pdf();if(f)await saveFile('mileage-'+today()+'.pdf',f)}
+  else if(b.id==='msent')await mark('sent');
+  else if(b.id==='mpaid')await mark('paid');
+  else if(b.id==='s-save'){await db.doc('config/main').set({...S.cfg,name:$('s-name').value.trim(),employer:$('s-emp').value.trim()});toast('Saved')}
+  else if(b.id==='nr-add'){
+    const from=$('nr-d').value,rate=parseFloat($('nr-r').value);if(!from||!(rate>0&&rate<5))return toast('Enter a start date and a rate like 0.70');
+    await db.doc('config/main').set({...S.cfg,rates:[...rates().filter(r=>r.from!==from),{from,rate}]});$('nr-d').value=$('nr-r').value=''
+  }
+  else if(a==='rrm'){const left=rates().filter(r=>r.from!==b.dataset.from);if(!left.length)return toast('Keep at least one rate');await db.doc('config/main').set({...S.cfg,rates:left})}
+  else if(b.id==='g-save'){
+    const repo=$('g-repo').value.trim(),token=$('g-token').value.trim()||Sync.settings?.token;
+    if(!repo||!token)return toast('Enter the repo and a token');
+    Sync.settings={...Sync.settings,repo,token,path:'work.json'};$('g-token').value='';await Sync.run();render()
+  }
+  else if(b.id==='g-off'){Sync.settings=null;$('g-token').value='';$('g-repo').value='';render();toast('Disconnected')}
+  else if(b.id==='bk-down')await saveFile('work-miles-backup-'+today()+'.json',new Blob([Backup.text()],{type:'application/json'}));
+  else if(b.id==='bk-up')$('bk-file').click();
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(['d','rf','rt','rs'].includes(t.id))return render();
+  if(t.id==='bk-file'&&t.files[0]){try{toast('Restored '+Backup.restore(await t.files[0].text())+' items')}catch(err){toast(err.message)}t.value='';return}
+  if(t.dataset.k){
+    const p=S.places.find(x=>x.id===t.closest('.lrow').dataset.place);if(!p)return;
+    const v=t.dataset.k==='miles'?parseFloat(t.value):t.value.trim();
+    if(!v||(t.dataset.k==='miles'&&!(v>0)))return toast('Enter a name and miles above 0');
+    await db.doc('places/'+p.id).set({...p,[t.dataset.k]:v})
+  }
+});
+
+const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+db.collection('trips').onSnapshot(s=>{S.trips=list(s);render()});
+db.collection('places').onSnapshot(s=>{S.places=list(s).sort((a,b)=>a.order-b.order);render()});
+db.doc('config/main').onSnapshot(d=>{S.cfg=d.data()||{};render()});
+Sync.on(()=>{if(view==='settings')render()});
+$('d').value=today();render();Sync.soon(300);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
