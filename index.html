@@ -75,6 +75,10 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
 .irow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);background:var(--panel)}
 #inv .irow>.trip{flex:1;min-width:0;border:0;padding:12px 14px}
 .mp{flex:none;margin-right:10px;min-height:34px;padding:4px 12px;font-size:14px}
+
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;font-size:11px;font-weight:600;padding:4px 0;border-radius:10px}
+nav button svg{width:23px;height:23px;flex:none}
+@media(min-width:900px){nav button{flex-direction:row;justify-content:flex-start;gap:10px;min-height:44px;padding:10px 12px;font-size:15px}}
 </style>
 </head>
 <body>
@@ -121,7 +125,7 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
     </div>
   </section>
 </main>
-<nav><b class="brand">Work Miles</b><button data-v="log">Log</button><button data-v="trips">Trips</button><button data-v="report">Report</button><button data-v="invoices">Invoices</button><button data-v="settings">Settings</button></nav>
+<nav><b class="brand">Work Miles</b><button data-v="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Log</button><button data-v="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg>Trips</button><button data-v="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg>Report</button><button data-v="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Invoices</button><button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/><circle cx="12" cy="12" r="6.500"/></svg>Settings</button></nav>
 
 <script src="jspdf.umd.min.js"></script>
 <script src="store.js"></script>
