@@ -13,7 +13,9 @@
 :root{color-scheme:light dark;--bg:light-dark(#f8f4ef,#0c1826);--panel:light-dark(#fff,#13253a);--ink:light-dark(#152c47,#eef1f5);--mute:light-dark(#66717f,#9fb0c3);--line:light-dark(#ece4db,#243a55);--brand:#ee5f20;--ok:light-dark(#0c8a67,#45d3a3);--warn:light-dark(#b86e00,#ffbf5c)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:640px;margin:0 auto;padding:14px 14px calc(92px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom))}
+/* keeps scrolled content out from under the phone's status bar */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:4}
 h1{font-size:24px;margin:2px 0 2px}h2{font-size:17px;margin:18px 0 8px}
 .mute{color:var(--mute);font-size:13px}
 .hidden{display:none!important}
@@ -48,7 +50,7 @@ nav button[aria-current=true]{color:var(--brand);background:color-mix(in srgb,va
 .brand{display:none}
 @media(min-width:900px){
   body{padding-left:220px}
-  main{max-width:1100px;padding:28px 36px 60px}
+  main{max-width:1100px;padding:calc(28px + env(safe-area-inset-top)) 36px 60px}
   h1{font-size:30px}
   nav{top:0;right:auto;width:220px;display:flex;flex-direction:column;gap:6px;background:#12263d;border:0;padding:24px 14px}
   .brand{display:block;color:#fff;font-size:19px;padding:0 10px 16px}
