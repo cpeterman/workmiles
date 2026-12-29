@@ -88,7 +88,10 @@ h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .panel{border-radius:18px;box-shadow:var(--card)}
 input,select,textarea{border-radius:12px;min-height:46px}
 button{border-radius:14px;min-height:44px}
-#v-log .cols>div>.row:first-of-type>button{flex:1}
+.head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#logMore{min-width:48px;font-size:22px}
+#logMenu:not(.hidden){display:grid;position:absolute;top:calc(100% + 6px);right:0;z-index:6;min-width:200px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px rgb(0 0 0/.22)}
+#logMenu button{border:0;background:none;text-align:start;min-height:46px}
 .locs{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px}
 .loc{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--card)}
 .loc b{font-size:17px;font-weight:700;line-height:1.3}
@@ -118,17 +121,16 @@ nav{padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 12px))}
 <body>
 <main>
   <section id="v-log">
-    <h1>Log a drive</h1><div class="mute" id="ratenow"></div>
+    <div class="head"><h1>Log a drive</h1><button id="logMore" aria-label="More actions" aria-haspopup="true">⋯</button><div id="logMenu" class="hidden"><button id="bCustom">Custom drive</button><button id="bPlaces">Edit places</button></div></div><div class="mute" id="ratenow"></div>
     <div class="cols"><div>
     <div class="pair"><div style="flex:0 0 140px"><label for="d">Date</label><input type="date" id="d"></div><div><label for="nt">Note</label><input id="nt" placeholder="Optional"></div></div>
-    <div class="row"><button id="bCustom">Custom drive</button><button id="bPlaces">Edit places</button></div>
     <div id="custom" class="panel hidden">
       <div class="lrow" style="grid-template-columns:minmax(0,1fr) 86px"><input id="cn" placeholder="Where to?" aria-label="Where to"><input id="cm" inputmode="decimal" placeholder="Miles" aria-label="Miles"></div>
       <div class="row"><button class="pri" id="cgo">Log it</button><label class="row" style="margin:0"><input type="checkbox" id="csave"> Save as a place</label></div>
     </div>
     <div id="places" class="panel hidden"></div>
     <div id="locs" class="locs"></div>
-    <p id="noloc" class="mute hidden">Add the places you drive to with <b>Edit places</b>. Then logging a drive is one tap.</p>
+    <p id="noloc" class="mute hidden">Add the places you drive to with <b>⋯</b>, then <b>Edit places</b>. Then logging a drive is one tap.</p>
     </div><div><h2>Recent</h2><div id="recent"></div></div></div>
   </section>
   <section id="v-trips" class="hidden"><h1>Trips</h1><div id="tl"></div></section>
@@ -428,6 +430,8 @@ async function copyBooks(){
 }
 
 /* ---------- events ---------- */
+// the ⋯ button opens the Log menu; any other tap closes it
+document.addEventListener('click',e=>{$('logMenu').classList.toggle('hidden',!(e.target.closest('#logMore')&&$('logMenu').classList.contains('hidden')))});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||b.closest('.toast'))return;
   const a=b.dataset.a;
